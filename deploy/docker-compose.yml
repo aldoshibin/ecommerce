@@ -1,0 +1,80 @@
+# Production stack: MySQL + API + worker + Next.js + nginx (TLS, gzip). Only nginx is published.
+#   cp .env.production.example .env   # fill in every value
+#   put fullchain.pem + privkey.pem in ./certs (see docs/DEPLOYMENT.md)
+#   docker compose up -d --build
+name: ecommerce
+
+x-api-env: &api-env
+  env_file: .env
+  restart: unless-stopped
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    <<: *api-env
+    build: ../backend
+    image: ecommerce-api
+    environment:
+      RUN_MIGRATIONS: "1"                       # migrations + idempotent seed run here, once, before uvicorn starts
+      FORWARDED_ALLOW_IPS: "*"                  # safe: the API has no published port, only nginx can reach it
+      DATABASE_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db:3306/${DB_NAME}?charset=utf8mb4
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db: { condition: service_healthy }
+
+  worker:
+    <<: *api-env
+    image: ecommerce-api
+    command: ["python", "-m", "app.jobs.worker"]
+    environment:
+      DATABASE_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db:3306/${DB_NAME}?charset=utf8mb4
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_healthy }       # the schema is migrated before jobs touch it
+
+  web:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://${SERVER_NAME}/api/v1
+    image: ecommerce-web
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME}
+      API_UPSTREAM: api:8000
+      WEB_UPSTREAM: web:3000
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./certs:/etc/nginx/certs:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro     # the certs/ symlinks point here (see docs/DEPLOYMENT.md)
+      - /var/www/certbot:/var/www/certbot:ro     # ACME http-01 challenges for certificate renewal
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  db_data:
+  uploads:

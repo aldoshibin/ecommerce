@@ -1,0 +1,77 @@
+# Rendered by the nginx image (envsubst of SERVER_NAME, API_UPSTREAM, WEB_UPSTREAM) into /etc/nginx/conf.d/default.conf.
+server_tokens off;
+
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_status 429;
+
+upstream api { server ${API_UPSTREAM}; keepalive 16; }
+upstream web { server ${WEB_UPSTREAM}; keepalive 16; }
+
+map $http_upgrade $connection_upgrade { default upgrade; '' ''; }
+
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${SERVER_NAME};
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:TLS:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    # Next.js does not compress; the API compresses its own JSON (except /auth), so nginx skips gzipped answers.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml text/xml;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $remote_addr;   # overwrite, never append: clients can't spoof their IP
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Connection        "";
+
+    location /api/ {
+        limit_req zone=api burst=40 nodelay;
+        client_max_body_size 6m;                         # product images are capped at 5 MB by the API
+        proxy_hide_header Strict-Transport-Security;      # sent once, by the server block above
+        proxy_read_timeout 120s;                         # yearly reports / exports
+        proxy_pass http://api;
+    }
+
+    location /api/v1/auth/ {                             # tokens: never compressed (BREACH)
+        limit_req zone=api burst=10 nodelay;
+        gzip off;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_pass http://api;
+    }
+
+    location /uploads/ {
+        proxy_hide_header Strict-Transport-Security;
+        proxy_pass http://api;                           # the API sends immutable cache + a strict CSP for these
+    }
+
+    location ~ ^/(docs|redoc)$ {                         # Swagger / ReDoc (404 unless DOCS_ENABLED=true)
+        proxy_hide_header Strict-Transport-Security;
+        proxy_pass http://api;
+    }
+
+    location / {
+        proxy_set_header Upgrade    $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_pass http://web;
+    }
+}

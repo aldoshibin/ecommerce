@@ -1,0 +1,50 @@
+# # Python
+# __pycache__/
+# *.pyc
+# .venv/
+# .pytest_cache/
+# backend/.env
+# backend/uploads/
+# # Node / Next
+# node_modules/
+# .next/
+# out/
+# frontend/.env.local
+# frontend/test-results/
+# frontend/playwright-report/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Backend
+backend/uploads/
+backend/.env
+
+# Frontend / Next.js
+node_modules/
+.next/
+out/
+frontend/.env*
+!frontend/.env.example
+frontend/test-results/
+frontend/playwright-report/
+
+# Local databases
+*.sqlite3
+*.db
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

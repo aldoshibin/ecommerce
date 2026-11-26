@@ -1,0 +1,18 @@
+# Runtime dependencies (ranges). Production installs the exact tested versions from requirements.lock.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+SQLAlchemy>=2.0
+alembic>=1.13
+PyMySQL>=1.1
+cryptography>=42
+pydantic[email]>=2.7
+pydantic-settings>=2.3
+PyJWT>=2.8
+bcrypt>=4.1
+python-multipart>=0.0.9
+slowapi>=0.1.9
+Pillow>=13.0                                  # 13.0 fixes ~20 decoder advisories (Phase 12 audit)
+reportlab>=4.0                                # PDF invoices and credit notes
+openpyxl>=3.1                                 # Excel exports of reports
+httpx>=0.27                                  # SMS providers (MSG91 / Twilio) and Razorpay API calls
+opentelemetry-api>=1.45.2  # transitive via fastapi; floor set by pip-audit (CVE-2026-114603, CVE-2026-126360)

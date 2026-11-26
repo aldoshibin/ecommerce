@@ -1,0 +1,59 @@
+from fastapi import APIRouter
+
+from app.api.v1.endpoints import (
+    addresses,
+    admin_audit,
+    admin_catalog,
+    admin_customers,
+    admin_inventory,
+    admin_products,
+    admin_purchasing,
+    admin_settings,
+    admin_staff,
+    auth,
+    coupons,
+    fulfilment,
+    health,
+    memberships,
+    notifications,
+    reports,
+    orders,
+    roles,
+    storefront,
+)
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(addresses.router)
+api_router.include_router(roles.router)
+api_router.include_router(admin_staff.router)
+api_router.include_router(admin_customers.router)
+api_router.include_router(admin_settings.router)
+api_router.include_router(admin_audit.router)
+api_router.include_router(admin_catalog.router)
+api_router.include_router(admin_products.router)
+api_router.include_router(admin_purchasing.router)
+api_router.include_router(admin_inventory.router)
+api_router.include_router(memberships.admin)
+api_router.include_router(memberships.public)
+api_router.include_router(coupons.admin)
+api_router.include_router(coupons.staff_pricing)
+api_router.include_router(coupons.public)
+api_router.include_router(storefront.store)
+api_router.include_router(storefront.account)
+api_router.include_router(storefront.admin)
+api_router.include_router(orders.cart)
+api_router.include_router(orders.orders)
+api_router.include_router(orders.payments)
+api_router.include_router(orders.admin)
+api_router.include_router(orders.admin_payments)
+api_router.include_router(fulfilment.public)
+api_router.include_router(fulfilment.account)
+api_router.include_router(fulfilment.staff_orders)
+api_router.include_router(fulfilment.invoices)
+api_router.include_router(fulfilment.returns)
+api_router.include_router(fulfilment.shipping)
+api_router.include_router(notifications.account)
+api_router.include_router(notifications.admin)
+api_router.include_router(reports.router)

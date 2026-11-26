@@ -1,0 +1,12 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+.env
+.env.*
+!.env.example
+uploads
+tests
+scripts
+requirements-dev.txt
