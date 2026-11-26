@@ -19,6 +19,7 @@ RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app 
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app alembic ./alembic
 COPY --chown=app:app app ./app
+COPY --chown=app:app certs ./certs
 COPY --chown=app:app docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER app
